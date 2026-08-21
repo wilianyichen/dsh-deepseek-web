@@ -10,11 +10,12 @@ Operate chat.deepseek.com as a programmable agent from inside DeepSeek Harness.
 | 工具 | 功能 |
 |---|---|
 | `deepseek_web_list` | 列会话（100 段历史，可按标题过滤） |
+| `deepseek_web_recent` | 最近 N 个会话速览（轻量） |
 | `deepseek_web_get` | 下载指定会话全文到本地归档 |
 | `deepseek_web_chat` | 发消息（继续会话或新建；深度思考/联网搜索可开关） |
 | `deepseek_web_sync` | 增量同步新会话到本地（L0 存档） |
 | `deepseek_web_search` | 重建并搜索本地会话索引（需 deepseek_index.py） |
-| `deepseek_web_digest` | **100 会话 → 一页高密度摘要**（信息密度 L1 层） |
+| `deepseek_web_digest` | **100 会话 → 一页高密度摘要**（含 token 估算，信息密度 L1 层） |
 | `deepseek_web_share_create` | 创建分享（可限定消息范围） |
 | `deepseek_web_share_fork` | Fork 别人的分享为我的会话 |
 | `deepseek_web_share_list` | 列出我的分享 |

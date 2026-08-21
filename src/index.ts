@@ -290,6 +290,33 @@ export function apply(ctx: {
   }))
 
   ctx.tools.register(defineTool({
+    name: 'deepseek_web_recent',
+    description: 'Show the N most recently updated DeepSeek web sessions with dates and one-line titles. Lighter than digest for a quick look.',
+    parameters: {
+      limit: { type: 'integer', description: 'Number of recent sessions to show (default 10).' },
+    },
+    output: {
+      schema: {
+        type: 'object',
+        additionalProperties: false,
+        properties: {
+          text: { type: 'string', required: true },
+        },
+      },
+      render: (_args, value) => [{ type: 'text', text: value.text }],
+    },
+    execute: async (args: { limit?: number }, exec) => {
+      const out = await run(cli(config, 'list'), exec.signal)
+      const rows = parseListRows(out)
+      const limit = args.limit && args.limit > 0 ? args.limit : 10
+      const shown = rows.slice(0, limit)
+      const blocks = [`Recent ${shown.length} sessions:`, '']
+      for (const r of shown) blocks.push(`[${r.date}] [${r.id}] ${r.title}`)
+      return { text: blocks.join('\n') }
+    },
+  }))
+
+  ctx.tools.register(defineTool({
     name: 'deepseek_web_share_create',
     description: 'Create a DeepSeek web share link for a session. Optional message range (comma-separated ids) to share only part of the conversation.',
     parameters: {
