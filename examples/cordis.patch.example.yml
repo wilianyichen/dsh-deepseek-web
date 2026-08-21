@@ -1,0 +1,18 @@
+# dsh-deepseek-web 示例配置
+# 放入 profile 的 cordis.patch.yml（或 DSH 设置 → 插件配置）
+
+# 最小配置（需指定 scriptDir 指向 deepseek-ops 脚本目录）
+- id: dsh-deepseek-web
+  name: 'dsh-deepseek-web'
+  config:
+    scriptDir: D:/data/BaiduSyncdisk/knowledge-lab/生产管线/scripts
+
+# 完整配置示例
+# - id: dsh-deepseek-web
+#   name: 'dsh-deepseek-web'
+#   config:
+#     pythonPath: python            # python 可执行文件
+#     scriptDir: D:/data/BaiduSyncdisk/knowledge-lab/生产管线/scripts
+#     defaultThink: true            # chat 默认深度思考
+#     defaultSearch: false          # chat 默认联网搜索
+#     sectionOrder: 10              # system prompt 提示段顺序
