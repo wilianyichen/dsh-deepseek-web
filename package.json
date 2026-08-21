@@ -1,5 +1,5 @@
 {
-  "name": "dsh-deepseek-web",
+  "name": "@yichenwilian/dsh-deepseek-web",
   "description": "Operate chat.deepseek.com as a programmable agent from inside DeepSeek Harness: list/get/search/chat sessions, shares, digest. Wraps the battle-tested deepseek-ops python client. 把 DeepSeek 网页版当作可编程 Agent 的 DSH 插件",
   "version": "0.1.0",
   "publishConfig": {
