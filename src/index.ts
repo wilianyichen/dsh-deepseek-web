@@ -91,6 +91,13 @@ export function parseListRows(out: string): { date: string; id: string; title: s
   return rows
 }
 
+/** Rough token estimate: 1 token ≈ 4 chars (en) / ≈ 1.5 chars (CJK). */
+export function estimateTokens(text: string): number {
+  const cjk = (text.match(/[\u4e00-\u9fff\u3040-\u30ff\uac00-\ud7af]/g) ?? []).length
+  const other = text.length - cjk
+  return Math.ceil(cjk / 1.5 + other / 4)
+}
+
 /**
  * Register the deepseek_web_* tools and the guidance section.
  * @param ctx - registrant context carrying `tools`, `systemPrompt`.
@@ -259,7 +266,7 @@ export function apply(ctx: {
       const rows = parseListRows(out)
       const cutoff = args.days && args.days > 0 ? args.days : 30
       const today = new Date()
-      const recent = rows.filter((r, exec) => {
+      const recent = rows.filter((r) => {
         const diff = (today.getTime() - new Date(r.date).getTime()) / 86_400_000
         return diff <= cutoff
       })
@@ -277,7 +284,8 @@ export function apply(ctx: {
         blocks.push('')
       }
       blocks.push('## Notes', '- Full content: deepseek_web_get <id>.', '- New messages: deepseek_web_chat <id> "...".', '- Keep archive fresh: deepseek_web_sync.')
-      return { text: blocks.join('\n') }
+      const digest = blocks.join('\n')
+      return { text: `${digest}\n> ~${estimateTokens(digest)} tokens (CJK-aware estimate)` }
     },
   }))
 
