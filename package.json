@@ -7,12 +7,12 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/dsh-deepseek-web/dsh-deepseek-web.git"
+    "url": "git+https://github.com/wilianyichen/dsh-deepseek-web.git"
   },
   "bugs": {
-    "url": "https://github.com/dsh-deepseek-web/dsh-deepseek-web/issues"
+    "url": "https://github.com/wilianyichen/dsh-deepseek-web/issues"
   },
-  "homepage": "https://github.com/dsh-deepseek-web/dsh-deepseek-web#readme",
+  "homepage": "https://github.com/wilianyichen/dsh-deepseek-web#readme",
   "keywords": [
     "deepseek",
     "deepseek-harness",
