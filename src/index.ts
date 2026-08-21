@@ -82,7 +82,7 @@ function cli(config: { scriptDir: string }, ...args: string[]): string[] {
 }
 
 /** Parse the `list` output format into rows: "[ ] [date] [id12] title". */
-function parseListRows(out: string): { date: string; id: string; title: string }[] {
+export function parseListRows(out: string): { date: string; id: string; title: string }[] {
   const rows: { date: string; id: string; title: string }[] = []
   for (const line of out.split('\n')) {
     const m = line.match(/\[\s*\]\s+\[(\d{4}-\d{2}-\d{2})\]\s+\[([^\]]+)\]\s+(.+)/)
