@@ -1,12 +1,10 @@
 # dsh-deepseek-web bundle patch.
-# Installed via `dsh plugin --profile web add dsh-deepseek-web` —
-# this patch registers the chat.deepseek.com operator tools.
+# Installed via `dsh plugin --profile web add @yichenwilian/dsh-deepseek-web` —
+# this patch registers the read-only chat.deepseek.com archive tools.
 #
 # Optional config:
 #   pythonPath: python          # python executable (must have the deepseek-ops scripts)
 #   scriptDir: ...              # directory containing deepseek_client.py
-#   defaultThink: true          # default deep-think for chat
-#   defaultSearch: false        # default web search for chat
 - insert:
     - id: dsh-deepseek-web
       name: '@yichenwilian/dsh-deepseek-web'

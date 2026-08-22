@@ -36,15 +36,11 @@ export const Config = z.object({
   pythonPath: z.string().default('python'),
   /** Directory containing deepseek_client.py (the deepseek-ops scripts). */
   scriptDir: z.string().default(''),
-  /** Default deep-think for chat calls. */
-  defaultThink: z.boolean().default(true),
-  /** Default web-search for chat calls. */
-  defaultSearch: z.boolean().default(false),
   /** Prompt section order. */
   sectionOrder: z.number().default(10),
 })
 
-const SECTION_TEXT = 'The `deepseek_web_*` tools operate chat.deepseek.com as a programmable agent: `deepseek_web_list` lists your session history, `deepseek_web_get` fetches a full conversation, `deepseek_web_chat` sends a message (deep-think and web-search toggleable), `deepseek_web_sync` syncs new conversations to local storage, `deepseek_web_search` searches the local session index, `deepseek_web_digest` compresses the whole history into one high-density page, and `deepseek_web_share_*` creates/forks/lists share links. Use them when the user wants to revisit, search, continue, share, or digest their DeepSeek web conversations.'
+const SECTION_TEXT = 'The `deepseek_web_*` tools read your DeepSeek web archive as a programmable agent: `deepseek_web_list` lists your session history, `deepseek_web_get` downloads a full conversation to local storage, `deepseek_web_sync` archives new conversations, `deepseek_web_search` searches the local session index, `deepseek_web_digest` compresses the whole history into one high-density page with activity bars and topic clusters, `deepseek_web_recent` shows the newest sessions, and `deepseek_web_share_list` lists your share links. Use them when the user wants to revisit, search, summarize, or digest their DeepSeek web conversations. Note: write operations (chat, share creation) are intentionally not exposed — the web client rate-limits them.'
 
 /** Run one deepseek-ops CLI invocation and return its stdout. */
 function runClient(
@@ -109,8 +105,6 @@ export function apply(ctx: {
 }, config: {
   pythonPath: string
   scriptDir: string
-  defaultThink: boolean
-  defaultSearch: boolean
   sectionOrder: number
 }): void {
   const run = (args: string[], signal?: AbortSignal) =>
@@ -170,35 +164,7 @@ export function apply(ctx: {
     },
   }))
 
-  ctx.tools.register(defineTool({
-    name: 'deepseek_web_chat',
-    description: 'Send a message to DeepSeek web: continue an existing session (pass sid) or start a new one (pass "new"). Deep-think and web-search toggleable.',
-    parameters: {
-      prompt: { type: 'string', description: 'The message to send.', required: true },
-      target: { type: 'string', description: 'Session id to continue, or "new" to start a fresh session.', required: true },
-      think: { type: 'boolean', description: 'Enable deep thinking (default from config).' },
-      search: { type: 'boolean', description: 'Enable web search (default from config).' },
-    },
-    output: {
-      schema: {
-        type: 'object',
-        additionalProperties: false,
-        properties: {
-          text: { type: 'string', required: true },
-        },
-      },
-      render: (_args, value) => [{ type: 'text', text: value.text }],
-    },
-    execute: async (args: { prompt: string; target: string; think?: boolean; search?: boolean }, exec) => {
-      const think = args.think ?? config.defaultThink
-      const search = args.search ?? config.defaultSearch
-      const cmd = ['chat', args.target, args.prompt]
-      if (!think) cmd.push('--no-think')
-      if (search) cmd.push('--search')
-      const out = await run(cli(config, ...cmd), exec.signal)
-      return { text: out.slice(0, 30_000) }
-    },
-  }))
+  
 
   ctx.tools.register(defineTool({
     name: 'deepseek_web_sync',
@@ -278,12 +244,58 @@ export function apply(ctx: {
       }
       const dates = [...byDate.keys()].sort().reverse()
       const blocks: string[] = [`# DeepSeek Web Digest (last ${cutoff}d, ${recent.length} sessions)`, '']
+      // 活跃度统计：每天会话数直方图
+      const maxDay = Math.max(1, ...dates.map((d) => byDate.get(d)!.length))
+      blocks.push('## Activity by day')
       for (const date of dates) {
-        blocks.push(`## ${date} (${byDate.get(date)!.length})`)
+        const count = byDate.get(date)!.length
+        const bar = '█'.repeat(Math.max(1, Math.round((count / maxDay) * 20)))
+        blocks.push(`- ${date}: ${count} ${bar}`)
+      }
+      blocks.push('')
+      // 主题聚类：从标题提取高频词（英文词 / 中文词组），归并同主题会话
+      const topicMap = new Map<string, string[]>()
+      const stop = new Set(['deepseek', 'dsh', 'plugin', '使用', '如何', '一个', '这个', '相关', '安装', '配置', '实现', '问题', '代码', '插件', '工具', '分析', '解决', '介绍', '功能', '我们'])
+      for (const r of recent) {
+        // 英文词逐个提取；中文整串去停用词后作为主题
+        const enWords = r.title.match(/[a-zA-Z][a-zA-Z0-9-]{2,}/g) ?? []
+        const cnBlocks = r.title.match(/[\u4e00-\u9fff]{2,}/g) ?? []
+        let topic: string | null = enWords.map((w) => w.toLowerCase()).find((w) => !stop.has(w)) ?? null
+        if (!topic) {
+          for (const block of cnBlocks) {
+            for (const w of stop) {
+              if (block.includes(w)) {
+                const cleaned = block.replace(new RegExp(w, 'g'), '').trim()
+                if (cleaned.length >= 2) { topic = cleaned; break }
+              }
+            }
+            if (topic) break
+          }
+        }
+        if (topic) {
+          const list = topicMap.get(topic) ?? []
+          list.push(`[${r.date}] ${r.title}`)
+          topicMap.set(topic, list)
+        }
+      }
+      if (topicMap.size > 0) {
+        blocks.push('## Topic clusters')
+        const topTopics = [...topicMap.entries()].sort((a, b) => b[1].length - a[1].length).slice(0, 10)
+        for (const [topic, sessions] of topTopics) {
+          blocks.push(`### ${topic} (${sessions.length})`)
+          for (const s of sessions.slice(0, 5)) blocks.push(`- ${s}`)
+          if (sessions.length > 5) blocks.push(`  ... +${sessions.length - 5} more`)
+        }
+        blocks.push('')
+      }
+      // 按日期列出全部会话
+      blocks.push('## All sessions')
+      for (const date of dates) {
+        blocks.push(`### ${date} (${byDate.get(date)!.length})`)
         for (const item of byDate.get(date)!) blocks.push(`- ${item}`)
         blocks.push('')
       }
-      blocks.push('## Notes', '- Full content: deepseek_web_get <id>.', '- New messages: deepseek_web_chat <id> "...".', '- Keep archive fresh: deepseek_web_sync.')
+      blocks.push('## Notes', '- Full content: deepseek_web_get <id>.', '- Keep archive fresh: deepseek_web_sync.')
       const digest = blocks.join('\n')
       return { text: `${digest}\n> ~${estimateTokens(digest)} tokens (CJK-aware estimate)` }
     },
@@ -316,52 +328,9 @@ export function apply(ctx: {
     },
   }))
 
-  ctx.tools.register(defineTool({
-    name: 'deepseek_web_share_create',
-    description: 'Create a DeepSeek web share link for a session. Optional message range (comma-separated ids) to share only part of the conversation.',
-    parameters: {
-      sid: { type: 'string', description: 'Session id.', required: true },
-      messages: { type: 'string', description: 'Comma-separated message ids (e.g. "1,3,5").' },
-    },
-    output: {
-      schema: {
-        type: 'object',
-        additionalProperties: false,
-        properties: {
-          text: { type: 'string', required: true },
-        },
-      },
-      render: (_args, value) => [{ type: 'text', text: value.text }],
-    },
-    execute: async (args: { sid: string; messages?: string }, exec) => {
-      const cmd = ['share', 'create', args.sid]
-      if (args.messages) cmd.push('--messages', args.messages)
-      const out = await run(cli(config, ...cmd), exec.signal)
-      return { text: out.slice(0, 5_000) }
-    },
-  }))
+  
 
-  ctx.tools.register(defineTool({
-    name: 'deepseek_web_share_fork',
-    description: 'Fork someone else\'s DeepSeek share link into your own session list. Pass the share id or full share URL.',
-    parameters: {
-      share: { type: 'string', description: 'Share id or full chat.deepseek.com/share/... URL.', required: true },
-    },
-    output: {
-      schema: {
-        type: 'object',
-        additionalProperties: false,
-        properties: {
-          text: { type: 'string', required: true },
-        },
-      },
-      render: (_args, value) => [{ type: 'text', text: value.text }],
-    },
-    execute: async (args: { share: string }, exec) => {
-      const out = await run(cli(config, 'share', 'fork', args.share), exec.signal)
-      return { text: out.slice(0, 5_000) }
-    },
-  }))
+  
 
   ctx.tools.register(defineTool({
     name: 'deepseek_web_share_list',
